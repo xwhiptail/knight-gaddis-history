@@ -4,7 +4,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const dates=p=>['BIRT','DEAT'].map(t=>p.events?.find(e=>e.tag===t)?.date||'').filter(Boolean).join(' – ');
 const year=p=>+(String(p.events?.find(e=>e.tag==='BIRT')?.date||'').match(/\b\d{4}\b/)||[9999])[0];
 function layout(d){
- const people=d.people||[], by=new Map(people.map(p=>[p.id,p])), adj=new Map(people.map(p=>[p.id,new Set()])), down=new Map(people.map(p=>[p.id,new Set()])), up=new Map(people.map(p=>[p.id,new Set()])), groups=[], parentCount=new Map();
+ const privateBranches=new Set(d.privateContinuations||[]),people=d.people||[], by=new Map(people.map(p=>[p.id,p])), adj=new Map(people.map(p=>[p.id,new Set()])), down=new Map(people.map(p=>[p.id,new Set()])), up=new Map(people.map(p=>[p.id,new Set()])), groups=[], parentCount=new Map();
  for(const f of d.families||[]){
   const parents=[...new Set([f.husband,f.wife].filter(id=>by.has(id)))], children=[...new Set((f.children||[]).filter(id=>by.has(id)))], ids=[...new Set([...parents,...children])];if(ids.length<2)continue;
   for(const id of ids.slice(1)){adj.get(ids[0]).add(id);adj.get(id).add(ids[0])}
@@ -14,7 +14,7 @@ function layout(d){
  const seen=new Set(), components=[];
  for(const p of people){if(seen.has(p.id))continue;let queue=[p.id];seen.add(p.id);for(let i=0;i<queue.length;i++)for(const n of adj.get(queue[i]))if(!seen.has(n)){seen.add(n);queue.push(n)}components.push(queue)}
  components.sort((a,b)=>b.length-a.length);
- const nodes=new Map(), headings=[], cycle=new Set(), rank=new Map(), W=174,H=52,stepX=236,stepY=76,margin=28;
+ const nodes=new Map(), headings=[], cycle=new Set(), rank=new Map(), W=174,H=70,stepX=236,stepY=94,margin=28;
  let top=24,maxX=0;
  for(let k=0;k<components.length;k++){
   const ids=components[k],deg=new Map(ids.map(id=>[id,up.get(id).size])),todo=ids.filter(id=>deg.get(id)===0),done=new Set();
@@ -36,7 +36,7 @@ function layout(d){
   }
   const rows=Math.max(...[...columns.values()].map(a=>a.length)),height=rows*stepY;
   headings.push({x:margin,y:top,label:ids.length===1?'Unlinked profile':('Family group '+(k+1)+' · '+ids.length+' profiles')});
-  for(const [r,ids] of columns){ids.forEach((id,i)=>{const y=top+24+(height-ids.length*stepY)/2+i*stepY;nodes.set(id,{id,p:by.get(id),x:margin+r*stepX,y,w:W,h:H,conflict:parentCount.get(id)>1||cycle.has(id)||d.reviews?.[id]?.status==='conflict'});maxX=Math.max(maxX,margin+r*stepX+W+margin)})}
+  for(const [r,ids] of columns){ids.forEach((id,i)=>{const y=top+24+(height-ids.length*stepY)/2+i*stepY;nodes.set(id,{id,p:by.get(id),x:margin+r*stepX,y,w:W,h:H,privateContinuation:privateBranches.has(id),conflict:parentCount.get(id)>1||cycle.has(id)||d.reviews?.[id]?.status==='conflict'});maxX=Math.max(maxX,margin+r*stepX+W+margin)})}
   top+=height+72;
  }
  const links=[], unique=new Set();
@@ -51,8 +51,8 @@ function render(d,host,onPerson,focusId){
  const paths=l.links.map(({a,b,partner,conflict})=>{const x=a.x+a.w,y=a.y+a.h/2,xx=b.x,yy=b.y+b.h/2,mid=(x+xx)/2;
   const path=partner?'M'+(a.x+a.w/2)+' '+(a.y+a.h)+' L'+(b.x+b.w/2)+' '+(b.y+b.h):'M'+x+' '+y+' H'+mid+' V'+yy+' H'+xx;
   return '<path class="'+(partner?'all-partner':conflict?'all-conflict':'all-link')+'" d="'+path+'"/>'}).join('');
- const cards=[...l.nodes.values()].map(n=>'<g class="all-person'+(n.conflict?' flagged':'')+'" transform="translate('+n.x+' '+n.y+')" tabindex="0" role="button" aria-label="'+esc(n.p.name)+'" data-all-id="'+esc(n.id)+'"><title>'+esc(n.p.name+' '+dates(n.p))+'</title><rect width="'+n.w+'" height="'+n.h+'" rx="7"/><text x="10" y="21" class="all-name">'+esc(clip(n.p.name,24))+'</text><text x="10" y="39" class="all-date">'+esc(clip(dates(n.p)||'Dates not recorded',26))+'</text></g>').join('');
- host.innerHTML='<div class="all-tree-help"><strong>'+l.nodes.size+' people · '+l.headings.length+' linked groups</strong><span>Pan, pinch or scroll to zoom. Select a name for details.</span></div><div class="all-tree-controls"><button type="button" data-all="fit">Fit entire tree</button><button type="button" data-all="out" aria-label="Zoom out">−</button><button type="button" data-all="in" aria-label="Zoom in">+</button><button type="button" data-all="focus">Find selected person</button><button type="button" data-all="full">Full screen</button><span data-all-scale></span></div><div class="all-tree-frame"><svg class="all-tree-svg" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="All family members and recorded relationships">'+l.headings.map(h=>'<text class="all-heading" x="'+h.x+'" y="'+h.y+'">'+esc(h.label)+'</text>').join('')+paths+cards+'</svg></div><p class="note">Green = recorded parent/child link; muted dotted = recorded partnership; red dashed = conflicting or circular relationship. Separate groups include profiles disconnected by missing or omitted links.</p>';
+ const cards=[...l.nodes.values()].map(n=>'<g class="all-person'+(n.conflict?' flagged':'')+(n.privateContinuation?' all-private-continuation':'')+'" transform="translate('+n.x+' '+n.y+')" tabindex="0" role="button" aria-label="'+esc(n.p.name)+'" data-all-id="'+esc(n.id)+'"><title>'+esc(n.p.name+' '+dates(n.p)+(n.privateContinuation?' · Private branch continues':''))+'</title><rect width="'+n.w+'" height="'+n.h+'" rx="7"/><text x="10" y="21" class="all-name">'+esc(clip(n.p.name,24))+'</text><text x="10" y="39" class="all-date">'+esc(clip(dates(n.p)||'Dates not recorded',26))+'</text>'+(n.privateContinuation?'<text x="10" y="57" class="all-private-label">● Private branch continues</text>':'')+'</g>').join('');
+ host.innerHTML='<div class="all-tree-help"><strong>'+l.nodes.size+' people · '+l.headings.length+' linked groups</strong><span>Pan, pinch or scroll to zoom. Select a name for details.</span></div><div class="all-tree-controls"><button type="button" data-all="fit">Fit entire tree</button><button type="button" data-all="out" aria-label="Zoom out">−</button><button type="button" data-all="in" aria-label="Zoom in">+</button><button type="button" data-all="focus">Find selected person</button><button type="button" data-all="full">Full screen</button><span data-all-scale></span></div><div class="all-tree-frame"><svg class="all-tree-svg" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="All family members and recorded relationships">'+l.headings.map(h=>'<text class="all-heading" x="'+h.x+'" y="'+h.y+'">'+esc(h.label)+'</text>').join('')+paths+cards+'</svg></div><p class="note">Green = recorded parent/child link; muted dotted = recorded partnership; red dashed = conflicting or circular relationship. Purple label = anonymous private continuation; no individual living profiles or counts are shown. Separate groups include profiles disconnected by missing or omitted links.</p>';
  const svg=host.querySelector('svg'),label=host.querySelector('[data-all-scale]'),frame=host.querySelector('.all-tree-frame');let v={x:0,y:0,w:l.width,h:l.height};
  function apply(){svg.setAttribute('viewBox',[v.x,v.y,v.w,v.h].join(' '));label.textContent=Math.round(100*fitScale/v.w)+'% of fit'}
  let fitScale=l.width;
