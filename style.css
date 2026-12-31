@@ -8,3 +8,7 @@
 .private-branch-label{display:inline-block;margin-left:6px;color:#684486;font-size:.65rem;font-weight:650}
 .private-continuation .tree-life{overflow:visible;white-space:normal;line-height:1.1}
 .private-branch-note{border-left:3px solid #9475ae;padding-left:10px;color:#684486;font-size:.9rem}
+
+.all-living-adult rect{fill:#e5f1fa;stroke:#4d7ca5}
+.all-living-adult .all-date{fill:#385f85;font-weight:600}
+.pill.living{background:#e5f1fa;color:#285a82}

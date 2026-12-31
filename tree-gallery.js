@@ -4,7 +4,7 @@ const ESC=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const safeLink=s=>{try{const u=new URL(s);return /^https?:$/.test(u.protocol)?u.href:''}catch{return ''}};
 const validImage=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 const validDocument=s=>typeof s==='string'&&(/^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/.test(s)||validImage(s));
-const yearSpan=p=>[p?.events?.find(e=>e.tag==='BIRT')?.date,p?.events?.find(e=>e.tag==='DEAT')?.date].filter(Boolean).join(' – ');
+const yearSpan=p=>p?.livingAdult?'Living adult':[p?.events?.find(e=>e.tag==='BIRT')?.date,p?.events?.find(e=>e.tag==='DEAT')?.date].filter(Boolean).join(' – ');
 const initial=p=>p.name.split(' ').map(s=>s[0]).filter(Boolean).slice(0,2).join('');
 const parentGroups=(d,id)=>d.families.filter(f=>f.children.includes(id));
 function buildTree(d,rootId,mode='ancestors',depth=3,cap=160){
